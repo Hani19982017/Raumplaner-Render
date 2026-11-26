@@ -1,0 +1,20 @@
+# Render Blueprint for the Raumplaner trial. In the Render dashboard: New > Blueprint > pick this repository.
+# Render asks once for TRIAL_PASSWORD, builds the Dockerfile and starts the service.
+services:
+  - type: web
+    name: raumplaner-trial
+    runtime: docker
+    region: frankfurt
+    # Free instance for the trial: it sleeps after 15 minutes without visitors and cannot have a
+    # disk, so the short codes for the headset are lost whenever it sleeps, restarts or redeploys.
+    # For production: switch the service to a paid instance type in the dashboard and add a disk
+    # (name planner-data, mount path /var/www/html/api/.data, 1 GB) so the codes are kept.
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: TRIAL_USER
+        value: trial
+      - key: TRIAL_PASSWORD
+        sync: false        # asked for in the dashboard when the Blueprint is created; never stored in this file
