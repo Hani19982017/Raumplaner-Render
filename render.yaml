@@ -18,3 +18,8 @@ services:
         value: trial
       - key: TRIAL_PASSWORD
         sync: false        # asked for in the dashboard when the Blueprint is created; never stored in this file
+      - key: ANTHROPIC_API_KEY
+        sync: false        # key for reading floor plans (Claude Console key, or the key of an AI gateway). Set it
+                           # by hand under Environment on a service that already exists; never in this file
+      - key: ANTHROPIC_BASE_URL
+        sync: false        # optional: address of an Anthropic-compatible AI gateway. Unset = https://api.anthropic.com

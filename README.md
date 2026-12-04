@@ -1,18 +1,22 @@
 # Raumplaner platform on Render (trial)
 
-State: 25 November 2026. Owners: Kraftathlet and Go.Trend. **Confidential.**
+State: 4 December 2026 (first version: 25 November). Owners: Kraftathlet and Go.Trend. **Confidential.**
+
+**New on 4 December:** the planner reads the floor plan of whole premises (every room, the doors between rooms, the windows), furnishes each training room for the chosen goal and shows the building in 3D with its walls; the 3D view is a light studio instead of a dark box; a sample floor plan shows all of it without any key; a button for a photorealistic image is prepared. Details: `planner/docs/PLATFORM.md`, section 12, in the main project. What you have to do for it: **set `ANTHROPIC_API_KEY`** (below).
 
 This folder is a complete Git repository for Render: the built planner (`site/`) inside an Apache + PHP container, behind a password. Push it to a **private** repository, create a Blueprint, done.
 
 Arabic quick guide: `DALIL-RENDER-AR.md`.
 
-> **Packed for the web upload (26 November 2026).** In this repository `docker/` and `site/` lie inside
-> `raumplaner-site.tar.gz` (split into the parts `raumplaner-site.tar.gz.part-aa` to `-ae`), because
+> **Packed for the web upload.** In this repository `docker/` and `site/` lie inside
+> `raumplaner-site.tar.gz`, split into the parts `raumplaner-site.tar.gz.part-aa` to `-ae`, because
 > GitHub's web upload takes no folders and no dot files such as `site/.htaccess`. The `Dockerfile`
-> unpacks them during the build; the files are the same byte for byte. `render.yaml` runs the
-> **free** instance without a disk for now (see Cost). The dot files `.gitattributes`, `.gitignore`
-> and `.dockerignore` are left out; nothing in the build depends on them. To update the planner,
-> pack `docker/` and `site/` again the same way and replace the parts.
+> unpacks them during the build; the files are the same byte for byte as in the 4 December package,
+> except one line in `site/api/building.php` and `site/api/floorplan.php`: the address of the model is
+> `ANTHROPIC_BASE_URL` when that variable is set (for an AI gateway), otherwise `https://api.anthropic.com`.
+> `render.yaml` keeps the **free** instance without a disk (see Cost). The dot files `.gitattributes`,
+> `.gitignore` and `.dockerignore` are left out; nothing in the build depends on them. To update the
+> planner, pack `docker/` and `site/` again the same way and replace the parts.
 
 ## What is in here
 
@@ -22,7 +26,7 @@ Arabic quick guide: `DALIL-RENDER-AR.md`.
 | `Dockerfile` | `php:8.3-apache` plus the Apache modules `.htaccess` needs. Nothing is compiled or bundled. |
 | `docker/site.conf` | Apache site: password, health check at `/healthz`, process limits for a 512 MB instance. |
 | `docker/start.sh` | Start: listens on `PORT`, writes the password file from the environment, prepares the data folder, starts Apache. |
-| `render.yaml` | The Blueprint: one web service in Frankfurt on the free instance (no disk while it is free), two environment variables. |
+| `render.yaml` | The Blueprint: one web service in Frankfurt, a 1 GB disk for the short codes, two environment variables. |
 
 Not in here, on purpose: the source, the studio, the tests and `licensing/private-key.json`. The licence signing key never goes into a repository or onto a server.
 
@@ -51,7 +55,16 @@ Without a Blueprint: New > Web Service, the same repository, Docker as the runti
 | `TRIAL_PASSWORD` | Required. The container refuses to start without it. To change it: change the value, Render deploys again. |
 | `TRIAL_USER` | User name, `trial` unless changed. |
 | `PLANNER_ACCESS` | Leave unset. `public` switches the password off. Only after the patent attorney has cleared the walkthrough and the hand-over for the public. |
-| `ANTHROPIC_API_KEY` | Optional. Without it, reading a floor plan from a photo is switched off and the visitor traces the plan by hand. |
+| `ANTHROPIC_API_KEY` | The key from the Claude Console (section API keys). **Needed for "Automatisch auslesen"**: the read-out of an uploaded floor plan. Without it that button is not offered and the visitor traces the plan by hand; the sample floor plan works without it. Set a monthly spend limit for the key in the Console. |
+| `ANTHROPIC_BASE_URL` | Optional. Address of an Anthropic-compatible AI gateway (for example `https://<gateway>.onrender.com`). With it, the read-out goes to the gateway, and `ANTHROPIC_API_KEY` holds the gateway's key. Unset: `https://api.anthropic.com`. |
+| `IMAGE_API_KEY` | Optional. A key of the image service (Black Forest Labs, FLUX). With it the toolbar shows "Fotorealistisches Bild". Leave it out until the pictures have been judged on real plans. |
+| `IMAGE_MODEL` | Optional, with `IMAGE_API_KEY`: the model's name at the image service, `flux-2-pro` unless set. |
+
+### Where the key goes
+
+Render dashboard, the service `raumplaner-trial`, **Environment**, **Add Environment Variable**: key `ANTHROPIC_API_KEY`, value: the key. Save; Render deploys again by itself. Never put a key into a file of this repository, and never send it by chat or mail.
+
+To check: open the planner, choose a goal, go to step 2, upload a floor plan. The choice "Automatisch auslesen" appears only when the server has the key. Each read-out is one paid request to the model; the server allows 6 per 10 minutes and 20 per day for one address and 150 per day in total (`site/api/building.php`, the first lines).
 
 ## Cost
 
@@ -59,12 +72,17 @@ Without a Blueprint: New > Web Service, the same repository, Docker as the runti
 
 ## What was tested, and what was not
 
-Tested on 25 November 2026, with real Apache 2.4 and PHP 8.3 set up by the same steps as the Dockerfile, behind a stand-in for Render's load balancer (https outside, http inside, address `raumplaner-trial.onrender.com`):
+Tested on 25 November 2026 and again with this build on 4 December 2026, with real Apache 2.4 and PHP 8.3 set up by the same steps as the Dockerfile, behind a stand-in for Render's load balancer (https outside, http inside, address `raumplaner-trial.onrender.com`):
 
 - No file is served without the password (pages, code, models, data, the PHP files). `/healthz` answers without it.
 - With the password, in Chrome: Kraftathlet opens with every feature; the demo tenant's signed licence is accepted; CAD export produces a drawing; the hand-over stores a plan and returns a short code; typing the code on `/v.html` opens the plan in the walkthrough; the large button starts the session on an emulated Meta Quest 3. No failed request, no console error.
 - The security headers arrive, text and models are compressed, dot folders and the data folder are refused, a page of another site cannot load the code or the models.
 - The stored codes survive a restart. Four Apache processes used about 80 MB.
+- New on 4 December, behind the password, with the demo tenant: the sample floor plan from the button to the furnished building (six rooms, the doors inside, the windows, the furnishing per room and per goal, the one-time 3D view, the share code, the CAD file), 17 checks.
+- New on 4 December, the read-out through the server: a floor plan was uploaded, `api/building.php` sent one request with the key, the picture, the instructions and the answer format, the answer became the building in the planner, and the log got its one line. The model's side was a local stand-in that returns a prepared answer (its address was changed in the test copy only, not in `site/`).
+- New on 4 December, the image button: with an image key set the button appears, shows what will be sent, and shows the returned picture with the note that it is a visualisation. The image service's side was a stand-in that hands the picture back unchanged.
+
+**Not tested: the live AI.** No key was available where this was prepared, so the model itself never saw a plan. Everything around it was tested with the stand-in described above. What no stand-in can show is how well the model reads a real plan: the first upload of a real plan with your key is the first real read, and the instructions in `site/api/building.php` will probably need tuning on a handful of real plans. If it fails, the file `api/.data/log.txt` on the disk says why in one line (for example `http-400-invalid_request_error`), without the picture and without the visitor's address. The image button (`site/api/render.php`) was never run against the image service itself: its request format follows the service's documentation and has not met the real service.
 
 **Not tested: the Docker build itself.** There was no Docker daemon on the machine this was prepared on, so the first build on Render is the first build. The Dockerfile uses only the official image and its own documented commands; if a line fails, Render's build log names it.
 
